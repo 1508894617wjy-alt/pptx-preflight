@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>交稿前 · PPTX 页面体检</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#192f34;font:16px/1.65 "Microsoft YaHei",system-ui,sans-serif}main{max-width:890px;margin:auto;padding:26px 5% 42px}header,.line,.buttons,li{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid #c2ccc8;padding-bottom:14px;font-size:14px}header b{letter-spacing:1px}header span{color:#226450}h1{font-size:clamp(27px,4.5vw,44px);margin:22px 0 6px;line-height:1.35}p{margin:0 0 16px;color:#536263}.buttons{justify-content:flex-start;flex-wrap:wrap}button{background:#194e46;color:white;padding:11px 17px;border-radius:7px;font:600 15px/1.4 inherit;font-family:inherit;font-size:15px;cursor:pointer;border:0}button.alt{color:#194e46;background:#dbe9e3}button:hover{filter:brightness(.93)}button:focus-visible{outline:3px solid #ec873e}section{border-top:4px solid #164d43;background:white;padding:22px 25px;margin:24px 0 15px;box-shadow:0 5px 24px #24392709;border-radius:4px}.line{font-size:14px;color:#526263}strong{font-size:26px;line-height:1.4;display:block;margin:9px 0}mark{background:#ffebc9;color:#873809;padding:3px 8px;border-radius:4px}ul{padding:0;margin:12px 0 0}li{padding:13px 0;border-top:1px solid #e2e8e5;justify-content:flex-start}li div{flex:1}li b{font-size:16px}li>span{font:bold 17px Consolas;color:#677677}li small{display:block;color:#5c6969;font-size:14px}li.warn b,li.warn>span,#err{color:#a5451b}footer{font-size:14px;color:#566562}#err{margin-top:12px}#copy{background:none;padding:2px 0;color:#27615c;text-decoration:underline;text-underline-offset:4px}#out{width:100%;min-height:120px;font:inherit}#steps{margin:0;font-size:15px}input[hidden],[hidden]{display:none}@media(max-width:550px){section{padding:16px 17px}main{padding:18px 5%}header{font-size:13px}strong{font-size:23px}.buttons{gap:8px}button{font-size:14px;padding:10px 12px}li{padding:12px 0}}@media print{header,.buttons,#copy,footer,#err{display:none}li{break-inside:avoid}}
+</style><main>
+<header><b>交稿前　/　PPTX</b><span>本地检查 · 文件不上传</span></header>
+<h1>明天上台，哪几页改不了字？</h1>
+<p>先找出需要复核的图片页，再去 WPS 或 PowerPoint 试改关键数字。</p>
+<div class="buttons"><input id="file" type="file" accept=".pptx" hidden><button id="open">选择 PPTX 文件</button><button id="sample" class="alt">查看模拟稿</button><button id="all" class="alt">只看待复核</button></div>
+<div id="err" role="alert"></div>
+<section aria-live="polite"><div class="line"><span id="tag"></span><button id="copy">导出清单</button></div><strong id="head"></strong><p id="steps"></p><ul id="list"></ul></section>
+<footer>只统计本页普通文字对象、图片、表格及图表。图片内的文字、母版、SmartArt 和对象锁定状态不在判断范围内。即使有文字对象，也请核对要改的具体内容。<br>适用于常见未加密 .pptx，限 100 MB、500 页。建议使用新版 Chrome 或 Edge。</footer></main>
+<script>
+'use strict';
+const $=s=>document.getElementById(s);
+const demo=[[5,1,0,0],[0,1,0,0],[3,0,1,0],[0,4,0,0],[6,1,0,1]];
+let data=demo,only=false,title='模拟稿',job=0;
+const flagged=r=>!r[0]&&!r[2]&&!r[3];
+function detail(r){return '文字对象 '+r[0]+'　图片 '+r[1]+(r[2]?'　表格 '+r[2]:'')+(r[3]?'　图表 '+r[3]:'')}
+function label(r){return flagged(r)?(r[1]?'仅检测到图片，需试改':'未检测到普通文字或图表，需复核'):'有原生对象，仍需试改'}
+function render(){
+ const nums=data.flatMap((r,i)=>flagged(r)?[i+1]:[]);
+ $('tag').textContent=title+'　/　共 '+data.length+' 页';
+ $('head').textContent=nums.length?'优先复核 '+nums.length+' 页':'未发现需要优先复核的页面';
+ $('steps').textContent=nums.length?'第 '+nums.slice(0,12).join('、')+(nums.length>12?' 等':'')+' 页未检测到原生文字、表格或图表。':'逐页试改标题、日期和关键数字。';
+ $('all').textContent=only?'显示全部':'只看待复核';
+ $('list').replaceChildren();
+ data.forEach((r,i)=>{if(only&&!flagged(r))return;const li=document.createElement('li');li.className=flagged(r)?'warn':'';
+ li.innerHTML='<span>'+String(i+1).padStart(2,'0')+'</span><div><b>'+label(r)+'</b><small>'+detail(r)+'</small></div>';$('list').append(li)})
+}
+$('copy').onclick=()=>{const rows=data.map((r,i)=>[i+1,...r,label(r)]).filter((_,i)=>!only||flagged(data[i]));const url=URL.createObjectURL(new Blob(['\ufeff页码,文字对象,图片,表格,图表,复核建议\r\n'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=title+'-复核清单.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)};
+$('all').onclick=()=>{only=!only;render()};
+$('open').onclick=()=>$('file').click();
+$('sample').onclick=()=>{job++;only=false;data=demo;title='模拟稿';$('err').textContent='';render()};
+async function scan(file){
+ if(!/\.pptx$/i.test(file.name)||file.size>100*1024**2)throw Error('请选择 100 MB 内的 PPTX 文件。');
+ const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer),u16=i=>view.getUint16(i,true),u32=i=>view.getUint32(i,true),dec=new TextDecoder();
+ let end=bytes.length-22;while(end>=Math.max(0,bytes.length-65557)&&u32(end)!==0x06054b50)end--;
+ const invalid=()=>{throw Error('文件不完整、已加密或格式暂不支持，请另存为标准 PPTX 再试。')};
+ if(end<0||u32(end)!==0x06054b50||u16(end+10)>15000)invalid();
+ const entries=new Map();let p=u32(end+16),quota=48*1024**2;
+ for(let i=0;i<u16(end+10);i++){
+  if(u32(p)!==0x02014b50)invalid();
+  const n=u16(p+28),key=dec.decode(bytes.subarray(p+46,p+46+n));entries.set(key,[u16(p+10),u32(p+20),u32(p+24),u32(p+42)]);
+  p+=46+n+u16(p+30)+u16(p+32)
+ }
+ async function xml(key){
+  if(!entries.has(key))invalid();const [m,cl,len,st]=entries.get(key);
+  if(len>8*1024**2||(quota-=len)<0||u32(st)!==0x04034b50)invalid();
+  const a=st+30+u16(st+26)+u16(st+28);let raw=bytes.subarray(a,a+cl);
+  if(m===8){const reader=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+   raw=new Uint8Array(len);let pos=0;while(true){const {value,done}=await reader.read();if(done)break;if(pos+value.length>len){await reader.cancel();invalid()}raw.set(value,pos);pos+=value.length}if(pos!==len)invalid()
+  }else if(m!==0||len!==raw.length)invalid();
+  const s=dec.decode(raw);if(/<!DOCTYPE/i.test(s))invalid();
+  const doc=new DOMParser().parseFromString(s,'application/xml');if(doc.querySelector('parsererror'))invalid();return doc
+ }
+ const all=(root,tag)=>Array.from(root.getElementsByTagNameNS('*',tag));
+ const rels=all(await xml('ppt/_rels/presentation.xml.rels'),'Relationship');
+ const targets=new Map(rels.filter(r=>r.getAttribute('Type')?.endsWith('/slide')).map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
+ const ids=all(await xml('ppt/presentation.xml'),'sldId').filter(s=>s.parentNode.localName==='sldIdLst');
+ if(!ids.length||ids.length>500)invalid();const result=[];
+ for(const el of ids){
+  const key=Array.from(el.attributes).find(a=>a.localName==='id'&&a.namespaceURI)?.value;
+  let path=targets.get(key);if(!path)invalid();
+  path=path.startsWith('/')?path.slice(1):'ppt/'+path.replace(/^\.\//,'');
+  const doc=await xml(path),tree=all(doc,'spTree')[0];if(!tree)invalid();
+  const count=all(tree,'sp').filter(s=>all(s,'t').some(t=>t.textContent.trim())).length;
+  result.push([count,all(tree,'pic').length+Number(all(doc,'bg').some(b=>all(b,'blip').length)),all(tree,'tbl').length,all(tree,'chart').length])
+ }
+ return result
+}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';const id=++job;$('err').textContent='正在本机检查，下面仍为上次结果…';try{const rows=await scan(f);if(id!==job)return;data=rows;title='本地文件';only=false;$('err').textContent='';render()}catch(err){if(id===job)$('err').textContent='未更新结果。'+(err.message.includes('请')?err.message:'请检查文件格式，使用新版 Chrome 或 Edge 重试。')}};
+render()
+</script></html>
